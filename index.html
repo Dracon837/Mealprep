@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meal Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .card-hover { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .card-hover:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.12); }
+    .modal-backdrop { backdrop-filter: blur(4px); }
+    #recipe-grid:empty::after {
+      content: 'Ingen opskrifter endnu. Tilføj din første!';
+      display: block;
+      grid-column: 1 / -1;
+      text-align: center;
+      color: #9ca3af;
+      font-size: 1.1rem;
+      padding: 4rem 0;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-orange-50 via-amber-50 to-yellow-50 min-h-screen">
+
+  <!-- ── HEADER ── -->
+  <header class="bg-white/80 backdrop-blur-sm sticky top-0 z-30 shadow-sm border-b border-orange-100">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="text-3xl">🍽️</span>
+        <div>
+          <h1 class="text-2xl font-extrabold text-gray-800 leading-tight">Meal Planner</h1>
+          <p class="text-xs text-gray-400 font-medium">Dine opskrifter, ét sted</p>
+        </div>
+      </div>
+      <button
+        onclick="openModal()"
+        class="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-semibold px-5 py-2.5 rounded-2xl shadow-md shadow-orange-200 transition-all duration-150"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        Tilføj Opskrift
+      </button>
+    </div>
+  </header>
+
+  <!-- ── MAIN GRID ── -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-xl font-bold text-gray-700">Mine Opskrifter</h2>
+      <span id="recipe-count" class="text-sm text-gray-400 font-medium"></span>
+    </div>
+    <div
+      id="recipe-grid"
+      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+    ></div>
+  </main>
+
+  <!-- ── MODAL OVERLAY ── -->
+  <div
+    id="modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop bg-black/40"
+    onclick="handleOverlayClick(event)"
+  >
+    <div
+      id="modal-box"
+      class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+    >
+      <!-- Modal header -->
+      <div class="bg-orange-500 px-6 py-5 flex items-center justify-between flex-shrink-0">
+        <h2 class="text-white text-xl font-bold">Ny Opskrift</h2>
+        <button onclick="closeModal()" class="text-white/80 hover:text-white transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal body -->
+      <form id="recipe-form" class="overflow-y-auto px-6 py-5 flex flex-col gap-4" onsubmit="saveRecipe(event)">
+
+        <!-- Titel -->
+        <div>
+          <label class="block text-sm font-semibold text-gray-600 mb-1">Titel <span class="text-orange-400">*</span></label>
+          <input
+            id="f-title"
+            type="text"
+            required
+            placeholder="f.eks. Spaghetti Carbonara"
+            class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition"
+          />
+        </div>
+
+        <!-- Billede URL -->
+        <div>
+          <label class="block text-sm font-semibold text-gray-600 mb-1">Billede URL</label>
+          <input
+            id="f-image"
+            type="url"
+            placeholder="https://images.unsplash.com/..."
+            class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition"
+          />
+          <p class="text-xs text-gray-400 mt-1">Lad feltet være tomt for standardbillede</p>
+        </div>
+
+        <!-- Tid -->
+        <div>
+          <label class="block text-sm font-semibold text-gray-600 mb-1">Tilberedningstid</label>
+          <input
+            id="f-time"
+            type="text"
+            placeholder="f.eks. 30 min"
+            class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition"
+          />
+        </div>
+
+        <!-- Ingredienser -->
+        <div>
+          <label class="block text-sm font-semibold text-gray-600 mb-1">
+            Ingredienser <span class="text-orange-400">*</span>
+            <span class="font-normal text-gray-400">(én per linje)</span>
+          </label>
+          <textarea
+            id="f-ingredients"
+            required
+            rows="4"
+            placeholder="200g spaghetti&#10;2 æg&#10;100g pancetta&#10;50g parmesan"
+            class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition resize-none"
+          ></textarea>
+        </div>
+
+        <!-- Fremgangsmåde -->
+        <div>
+          <label class="block text-sm font-semibold text-gray-600 mb-1">Fremgangsmåde <span class="text-orange-400">*</span></label>
+          <textarea
+            id="f-instructions"
+            required
+            rows="5"
+            placeholder="Beskriv trin for trin hvordan retten tilberedes..."
+            class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition resize-none"
+          ></textarea>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex gap-3 pt-1 pb-1">
+          <button
+            type="button"
+            onclick="closeModal()"
+            class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold py-3 rounded-2xl transition-colors"
+          >
+            Annuller
+          </button>
+          <button
+            type="submit"
+            class="flex-1 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-semibold py-3 rounded-2xl shadow-md shadow-orange-200 transition-all"
+          >
+            Gem Opskrift
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── TOAST ── -->
+  <div
+    id="toast"
+    class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white text-sm font-medium px-5 py-3 rounded-2xl shadow-xl"
+  ></div>
+
+  <!-- ── SCRIPTS ── -->
+  <script>
+    /* ─── Default seed data ─── */
+    const DEFAULT_RECIPES = [
+      {
+        id: 'default-1',
+        title: 'Spaghetti Carbonara',
+        image: 'https://images.unsplash.com/photo-1612874742237-6526221588e3?w=800&q=80',
+        time: '25 min',
+        ingredients: [
+          '400g spaghetti',
+          '200g pancetta eller guanciale',
+          '4 æggeblommer',
+          '100g pecorino romano, revet',
+          '50g parmesan, revet',
+          'Sort peber, friskmalet',
+          'Salt',
+        ],
+        instructions: `1. Kog spaghetti i rigeligt saltet vand til al dente.\n2. Steg pancetta på en pande ved middel varme til den er sprød og fedtet er smeltet ud. Tag panden af varmen.\n3. Bland æggeblommer, pecorino og parmesan i en skål. Tilsæt rigeligt friskmalet sort peber.\n4. Hæld kogevand fra pasta direkte i æggeskålen lidt ad gangen under konstant omrøring for at temperere æggemassen.\n5. Læg den kogte spaghetti direkte over i panden med pancetta. Hæld ægge-osteblandingen over og rør hurtigt – brug pasta-vand til at justere konsistensen.\n6. Server straks med ekstra pecorino og peber.`,
+        createdAt: Date.now() - 3000,
+      },
+      {
+        id: 'default-2',
+        title: 'Græsk Salat',
+        image: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=800&q=80',
+        time: '15 min',
+        ingredients: [
+          '3 store tomater, skåret i både',
+          '1 agurk, skåret i halve skiver',
+          '1 rødløg, tyndt skåret',
+          '150g kalamata-oliven',
+          '200g feta, skåret i tern',
+          '1 grøn peber, skåret i ringe',
+          '3 spsk. god olivenolie',
+          '1 tsk. tørret oregano',
+          'Salt og peber',
+        ],
+        instructions: `1. Anret tomater, agurk, rødløg, peber og oliven i en stor skål.\n2. Læg feta-ternene ovenpå – undlad at røre rundt, så fetaen ikke smuldrer for meget.\n3. Dryp rigeligt med olivenolie over det hele.\n4. Drys med oregano, lidt salt og friskmalet peber.\n5. Server med frisk pitabrød eller crusty brød til at suge olien op.`,
+        createdAt: Date.now() - 2000,
+      },
+      {
+        id: 'default-3',
+        title: 'Klassisk Burger',
+        image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&q=80',
+        time: '20 min',
+        ingredients: [
+          '500g hakket oksekød (20% fedt)',
+          '4 burgerboller med sesam',
+          '4 skiver cheddar',
+          '2 tomater, skåret i skiver',
+          '1 rødløg, skåret i ringe',
+          'Salatblade',
+          'Ketchup, mayo og sennep',
+          'Salt og peber',
+        ],
+        instructions: `1. Del kødet i 4 portioner og form til bøffer på ca. 1,5 cm tykkelse. Lav en lille fordybning i midten med tommelfingeren for at undgå at bøffen "puffer" op.\n2. Krydr generøst med salt og peber på begge sider lige inden stegning.\n3. Varm en pande eller grill til høj varme. Steg bøfferne 2-3 min per side for medium.\n4. Læg ost på de sidste 30 sekunder og læg låg over for at smelte den.\n5. Rist bollerne på panden.\n6. Byg burgeren: bund → sauce → salat → tomat → løg → bøf med ost → sauce → top.`,
+        createdAt: Date.now() - 1000,
+      },
+    ];
+
+    /* ─── LocalStorage helpers ─── */
+    const STORAGE_KEY = 'mealplanner_recipes';
+
+    function loadRecipes() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || null;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveRecipes(recipes) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes));
+    }
+
+    function getRecipes() {
+      let recipes = loadRecipes();
+      if (!recipes) {
+        recipes = DEFAULT_RECIPES;
+        saveRecipes(recipes);
+      }
+      return recipes;
+    }
+
+    /* ─── Render ─── */
+    function renderGrid() {
+      const recipes = getRecipes();
+      const grid = document.getElementById('recipe-grid');
+      const countEl = document.getElementById('recipe-count');
+
+      countEl.textContent = recipes.length === 0 ? '' : `${recipes.length} opskrift${recipes.length !== 1 ? 'er' : ''}`;
+
+      grid.innerHTML = recipes
+        .slice()
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(recipe => cardHTML(recipe))
+        .join('');
+    }
+
+    function cardHTML(recipe) {
+      const fallback = 'https://images.unsplash.com/photo-1493770348161-369560ae357d?w=800&q=80';
+      const img = recipe.image || fallback;
+      const time = recipe.time || '—';
+      const safe = {
+        title: escHtml(recipe.title),
+        time: escHtml(time),
+      };
+
+      return `
+        <article class="card-hover bg-white rounded-3xl overflow-hidden shadow-md group relative flex flex-col">
+          <!-- Image -->
+          <a href="recipe.html?id=${recipe.id}" class="block overflow-hidden aspect-[4/3]">
+            <img
+              src="${escAttr(img)}"
+              alt="${safe.title}"
+              onerror="this.src='${fallback}'"
+              class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          </a>
+
+          <!-- Delete button -->
+          <button
+            onclick="deleteRecipe('${recipe.id}', event)"
+            title="Slet opskrift"
+            class="absolute top-3 right-3 bg-white/90 hover:bg-red-500 text-gray-600 hover:text-white w-9 h-9 rounded-2xl flex items-center justify-center shadow-md transition-all duration-150 opacity-0 group-hover:opacity-100"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+
+          <!-- Info -->
+          <a href="recipe.html?id=${recipe.id}" class="flex flex-col flex-1 p-5 gap-1">
+            <h3 class="font-bold text-gray-800 text-lg leading-snug line-clamp-2">${safe.title}</h3>
+            <div class="flex items-center gap-1.5 text-sm text-gray-400 mt-auto pt-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-orange-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>${safe.time}</span>
+            </div>
+          </a>
+        </article>
+      `;
+    }
+
+    /* ─── Delete ─── */
+    function deleteRecipe(id, event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!confirm('Er du sikker på, at du vil slette denne opskrift?')) return;
+      const recipes = getRecipes().filter(r => r.id !== id);
+      saveRecipes(recipes);
+      renderGrid();
+      showToast('Opskrift slettet');
+    }
+
+    /* ─── Modal ─── */
+    function openModal() {
+      document.getElementById('modal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => document.getElementById('f-title').focus(), 50);
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.add('hidden');
+      document.body.style.overflow = '';
+      document.getElementById('recipe-form').reset();
+    }
+
+    function handleOverlayClick(e) {
+      if (e.target === document.getElementById('modal')) closeModal();
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    /* ─── Save ─── */
+    function saveRecipe(e) {
+      e.preventDefault();
+
+      const title = document.getElementById('f-title').value.trim();
+      const image = document.getElementById('f-image').value.trim();
+      const time = document.getElementById('f-time').value.trim();
+      const ingredientsRaw = document.getElementById('f-ingredients').value.trim();
+      const instructions = document.getElementById('f-instructions').value.trim();
+
+      const ingredients = ingredientsRaw
+        .split('\n')
+        .map(l => l.trim())
+        .filter(Boolean);
+
+      const recipe = {
+        id: `recipe-${Date.now()}`,
+        title,
+        image,
+        time: time || '—',
+        ingredients,
+        instructions,
+        createdAt: Date.now(),
+      };
+
+      const recipes = getRecipes();
+      recipes.push(recipe);
+      saveRecipes(recipes);
+
+      closeModal();
+      renderGrid();
+      showToast('Opskrift gemt! 🎉');
+    }
+
+    /* ─── Toast ─── */
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2500);
+    }
+
+    /* ─── Escape helpers ─── */
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escAttr(str) {
+      return String(str).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    /* ─── Init ─── */
+    renderGrid();
+  </script>
+</body>
+</html>
